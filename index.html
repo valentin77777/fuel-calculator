@@ -336,8 +336,21 @@ function showPrices(d, note){
   $('src').innerHTML = `Макс. цены <a href="https://anre.md" target="_blank" rel="noopener">ANRE</a> на ${esc(d.date)}${note ? ' · ' + esc(note) : ''}`;
   calc();
 }
+async function ownPrices(){
+  try {
+    const r = await timed('prices.json?t=' + Date.now(), 8000);
+    const j = await r.json();
+    if (j.petrol > 8 && j.diesel > 8) return {prP:+j.petrol, prD:+j.diesel, date:String(j.date||'')};
+  } catch(e) {}
+  return null;
+}
 async function loadPrices(){
   $('upd').textContent = 'Загружаю…'; $('upd').disabled = true;
+  const own = await ownPrices();
+  if (own) {
+    $('upd').disabled = false; $('upd').textContent = 'Обновить цены';
+    store.set('prices', own); showPrices(own); return;
+  }
   const [p,d] = await Promise.all([getAnre(ANRE.P), getAnre(ANRE.D)]);
   $('upd').disabled = false; $('upd').textContent = 'Обновить цены';
   if (p && d) {
