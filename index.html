@@ -147,7 +147,7 @@ let oneWayKm = 0;
 
 /* ---------- расчёт ---------- */
 function calc(){
-  const km = num($('km').value) * ($('rt').checked ? 2 : 1);
+  const km = num($('km').value);
   [['P','prP','cP'],['D','prD','cD']].forEach(([k,pr,c])=>{
     const l = km * num($(c).value) / 100;
     const s = l * num($(pr).value);
@@ -158,11 +158,17 @@ function calc(){
 }
 function setKm(oneWay){
   oneWayKm = oneWay;
-  $('km').value = oneWay ? fmt(oneWay, oneWay < 20 ? 1 : 0).replace(/\s/g,'') : '0';
+  const t = oneWay * ($('rt').checked ? 2 : 1);
+  $('km').value = t ? fmt(t, t < 20 ? 1 : 0).replace(/\s/g,'') : '0';
   calc();
 }
-['km','prP','prD','cP','cD'].forEach(id => $(id).addEventListener('input', calc));
-$('rt').addEventListener('change', calc);
+['prP','prD','cP','cD'].forEach(id => $(id).addEventListener('input', calc));
+$('km').addEventListener('input', ()=>{
+  oneWayKm = num($('km').value) / ($('rt').checked ? 2 : 1);
+  if (!pts.A || !pts.B) $('sub').textContent = $('rt').checked && oneWayKm ? fmt(oneWayKm,1) + ' км в одну сторону' : 'Расстояние можно ввести и вручную';
+  calc();
+});
+$('rt').addEventListener('change', ()=>setKm(oneWayKm));
 ['prP','prD'].forEach(id => $(id).addEventListener('change', ()=>{
   $('src').textContent = 'Цена изменена вручную';
 }));
