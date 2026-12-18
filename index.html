@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14202b">
+<title>Сколько на бензин</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#14202b;--mute:#66727e;--line:#d9dee4;--pet:#e2412b;--die:#1c6fd8;--ok:#14202b}
+@media(prefers-color-scheme:dark){:root{--bg:#0e151c;--card:#17212b;--ink:#eef2f6;--mute:#93a0ad;--line:#2a3643;--pet:#ff6a52;--die:#4c95ff}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.35 Onest,system-ui,sans-serif;overflow:hidden}
+.app{height:100dvh;display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))}
+input,button{font:inherit;color:inherit}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* points */
+.pts{position:relative;background:var(--card);border-radius:14px;padding:4px 48px 4px 10px;box-shadow:0 1px 3px #0002;z-index:1000}
+.pt{display:flex;align-items:center;gap:8px;height:42px}
+.pt+.pt{border-top:1px solid var(--line)}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;border:3px solid var(--ink)}
+.pt.b .dot{background:var(--ink);border-radius:3px}
+.pt input{flex:1;border:0;background:none;font-size:16px;outline:none;height:100%}
+.pt input::placeholder{color:var(--mute)}
+.x{border:0;background:none;color:var(--mute);width:32px;height:40px;font-size:20px;cursor:pointer;display:none}
+.pt.has .x{display:block}
+.loc{border:0;background:none;color:var(--die);width:36px;height:40px;cursor:pointer;flex:none;display:grid;place-items:center}
+.loc.busy{animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.3}}
+.swap{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:44px;border:0;background:none;cursor:pointer;color:var(--ink)}
+.sug{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--card);border-radius:12px;box-shadow:0 8px 24px #0004;overflow:hidden;display:none;max-height:50vh;overflow-y:auto}
+.sug.on{display:block}
+.sug button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.sug button:hover,.sug button:focus{background:var(--bg);outline:none}
+.sug b{font-weight:600}.sug small{display:block;color:var(--mute);font-size:13px}
+.sug .msg{padding:12px;color:var(--mute)}
+
+/* map */
+.mapw{flex:1;position:relative;margin:8px 0;border-radius:14px;overflow:hidden;min-height:140px;background:var(--line)}
+#map{position:absolute;inset:0}
+.hint{position:absolute;left:8px;bottom:8px;z-index:500;background:var(--card);color:var(--ink);font-size:13px;padding:5px 9px;border-radius:8px;box-shadow:0 1px 3px #0003;pointer-events:none}
+.pin{width:22px;height:22px;border-radius:50%;background:#fff;border:6px solid #14202b;box-shadow:0 2px 6px #0006}
+.pin.b{border-radius:5px;background:#14202b;border-color:#14202b;outline:3px solid #fff}
+
+/* trip */
+.trip{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:8px 10px;box-shadow:0 1px 3px #0002}
+.km{display:flex;align-items:baseline;gap:4px;flex:1}
+.km input{width:5.2ch;border:0;border-bottom:2px dashed var(--line);background:none;font-size:30px;font-weight:800;padding:0;outline:none;text-align:right}
+.km input:focus{border-bottom-color:var(--ink)}
+.km span{color:var(--mute);font-size:14px}
+.tog{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font-size:14px;height:44px}
+.tog input{position:absolute;opacity:0}
+.sw{width:42px;height:26px;border-radius:13px;background:var(--line);position:relative;transition:.2s;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px #0004}
+.tog input:checked+.sw{background:var(--ink)}
+.tog input:checked+.sw::after{left:19px}
+.tog input:focus-visible+.sw{outline:2px solid var(--die);outline-offset:2px}
+.sub{font-size:12.5px;color:var(--mute);margin:3px 4px 0}
+
+/* fuels */
+.fuels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.f{background:var(--card);border-radius:14px;padding:9px 10px 10px;box-shadow:0 1px 3px #0002;border-top:5px solid var(--c)}
+.f.p{--c:var(--pet)}.f.d{--c:var(--die)}
+.f h2{margin:0;font-size:14px;font-weight:700;color:var(--c)}
+.sum{font-size:clamp(26px,9vw,36px);font-weight:800;line-height:1.1;margin:2px 0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sum small{font-size:15px;font-weight:600;color:var(--mute)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;color:var(--mute);height:30px}
+.row input{width:62px;height:30px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:right;padding:0 6px;font-size:16px;font-weight:600;color:var(--ink)}
+.row input:focus{outline:2px solid var(--c);border-color:transparent}
+.lit{font-size:12.5px;color:var(--mute);margin-top:2px}
+.src{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute);margin:6px 4px 0;gap:8px}
+.src button{border:0;background:none;color:var(--die);font-weight:600;padding:6px 0;cursor:pointer;font-size:12.5px;white-space:nowrap}
+.src a{color:inherit}
+@media(max-height:640px){.sum{font-size:24px;margin-bottom:2px}.row{height:28px}.pt{height:38px}.km input{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="pts" id="pts">
+    <div class="pt a" id="ptA"><i class="dot"></i><input id="inA" placeholder="Откуда: село, город, адрес" autocomplete="off" enterkeyhint="search"><button class="x" data-clear="A" aria-label="Очистить">×</button><button class="loc" id="loc" aria-label="Моё местоположение" title="Моё местоположение"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
+    <div class="pt b" id="ptB"><i class="dot"></i><input id="inB" placeholder="Куда" autocomplete="off" enterkeyhint="search"><button class="x" data-clear="B" aria-label="Очистить">×</button></div>
+    <button class="swap" id="swap" aria-label="Поменять местами"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M21 16l-4 4-4-4"/></svg></button>
+    <div class="sug" id="sug"></div>
+  </div>
+
+  <div class="mapw"><div id="map"></div><div class="hint" id="hint">Найдите точки поиском или нажмите на карту</div></div>
+
+  <div class="trip">
+    <label class="km"><input id="km" inputmode="decimal" value="0" aria-label="Километры"><span>км</span></label>
+    <label class="tog"><input type="checkbox" id="rt" checked><i class="sw"></i>туда и обратно</label>
+  </div>
+  <div class="sub" id="sub">Расстояние можно ввести и вручную</div>
+
+  <div class="fuels">
+    <div class="f p">
+      <h2>Бензин 95</h2>
+      <div class="sum" id="sP">0 <small>лей</small></div>
+      <div class="row">Цена, лей/л<input id="prP" inputmode="decimal"></div>
+      <div class="row">Расход, л/100<input id="cP" inputmode="decimal"></div>
+      <div class="lit" id="lP">0 л</div>
+    </div>
+    <div class="f d">
+      <h2>Дизель</h2>
+      <div class="sum" id="sD">0 <small>лей</small></div>
+      <div class="row">Цена, лей/л<input id="prD" inputmode="decimal"></div>
+      <div class="row">Расход, л/100<input id="cD" inputmode="decimal"></div>
+      <div class="lit" id="lD">0 л</div>
+    </div>
+  </div>
+  <div class="src"><span id="src">Цены: <a href="https://anre.md" target="_blank" rel="noopener">ANRE</a></span><button id="upd">Обновить цены</button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+/* ---------- настройки по умолчанию ---------- */
+const DEF = {prP:27.81, prD:30.54, date:'05.12.2026', cP:8, cD:7};   // запасные цены ANRE, если сайт недоступен
+const BBOX = [26.6,45.4,30.2,48.5];                                    // Молдова
+const PROXIES = [
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+  u => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u)
+];
+const ANRE = {P:'https://anre.md/benzina-95-3-2', D:'https://anre.md/motorina-3-3'};
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){try{return JSON.parse(localStorage.getItem('fuel_'+k))}catch(e){return null}},
+  set(k,v){try{localStorage.setItem('fuel_'+k,JSON.stringify(v))}catch(e){}}
+};
+const num = v => {const n = parseFloat(String(v).replace(/\s/g,'').replace(',','.')); return isFinite(n) ? n : 0};
+const fmt = (n,d=0) => n.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function timed(url, ms=9000){
+  const ac = new AbortController(); const t = setTimeout(()=>ac.abort(), ms);
+  return fetch(url,{signal:ac.signal}).finally(()=>clearTimeout(t));
+}
+
+/* ---------- состояние ---------- */
+const pts = {A:null, B:null};   // {lat,lon,label}
+let oneWayKm = 0;
+
+/* ---------- расчёт ---------- */
+function calc(){
+  const km = num($('km').value) * ($('rt').checked ? 2 : 1);
+  [['P','prP','cP'],['D','prD','cD']].forEach(([k,pr,c])=>{
+    const l = km * num($(c).value) / 100;
+    const s = l * num($(pr).value);
+    $('s'+k).innerHTML = fmt(Math.round(s)) + ' <small>лей</small>';
+    $('l'+k).textContent = fmt(l,1) + ' л на ' + fmt(km) + ' км';
+  });
+  store.set('inputs',{cP:$('cP').value,cD:$('cD').value,rt:$('rt').checked});
+}
+function setKm(oneWay){
+  oneWayKm = oneWay;
+  $('km').value = oneWay ? fmt(oneWay, oneWay < 20 ? 1 : 0).replace(/\s/g,'') : '0';
+  calc();
+}
+['km','prP','prD','cP','cD'].forEach(id => $(id).addEventListener('input', calc));
+$('rt').addEventListener('change', calc);
+['prP','prD'].forEach(id => $(id).addEventListener('change', ()=>{
+  $('src').textContent = 'Цена изменена вручную';
+}));
+
+/* ---------- карта ---------- */
+const map = window.L ? L.map('map',{zoomControl:false}).setView([47.0,28.6],7) : null;
+if (map) { L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map); map.attributionControl.setPrefix(''); }
+const icon = k => L.divIcon({className:'',html:'<div class="pin '+(k==='B'?'b':'')+'"></div>',iconSize:[22,22],iconAnchor:[11,11]});
+const marks = {};
+let line = null;
+
+function place(k, p, wait){
+  pts[k] = p;
+  $('in'+k).value = p ? p.label : '';
+  $('pt'+k).classList.toggle('has', !!p);
+  if (marks[k]) { map.removeLayer(marks[k]); delete marks[k]; }
+  if (p && map) {
+    marks[k] = L.marker([p.lat,p.lon],{icon:icon(k),draggable:true}).addTo(map);
+    marks[k].on('dragend', async e => {
+      const ll = e.target.getLatLng();
+      place(k,{lat:ll.lat,lon:ll.lng,label:'…'},true);
+      place(k,{lat:ll.lat,lon:ll.lng,label:await reverse(ll.lat,ll.lng)});
+    });
+  }
+  store.set('pts',pts);
+  if (!wait) route();
+}
+
+async function route(){
+  if (line) { map.removeLayer(line); line = null; }
+  if (!map) { $('hint').textContent = 'Карта не загрузилась'; }
+  const {A,B} = pts;
+  if (!A || !B) {
+    const p = A || B;
+    if (p && map) map.setView([p.lat,p.lon], Math.max(map.getZoom(),10));
+    $('hint').textContent = A ? 'Теперь выберите, куда ехать' : B ? 'Укажите, откуда ехать' : 'Найдите точки поиском или нажмите на карту';
+    $('hint').style.display = '';
+    return;
+  }
+  $('hint').textContent = 'Строю маршрут…'; $('hint').style.display = '';
+  try {
+    const r = await timed(`https://router.project-osrm.org/route/v1/driving/${A.lon},${A.lat};${B.lon},${B.lat}?overview=full&geometries=geojson`);
+    const j = await r.json();
+    if (j.code !== 'Ok' || !j.routes.length) throw new Error(j.code);
+    const rt = j.routes[0];
+    if (map) { line = L.geoJSON(rt.geometry,{style:{color:'#1c6fd8',weight:5,opacity:.85}}).addTo(map); map.fitBounds(line.getBounds(),{padding:[28,28]}); }
+    const km = rt.distance/1000, min = Math.round(rt.duration/60);
+    setKm(km);
+    $('hint').style.display = 'none';
+    $('sub').textContent = `${fmt(km,1)} км в одну сторону · ≈ ${min>=60?Math.floor(min/60)+' ч ':''}${min%60} мин по дороге`;
+  } catch(e) {
+    $('hint').textContent = 'Маршрут не построен — введите км вручную';
+    const rad = x => x*Math.PI/180, h = Math.sin(rad(B.lat-A.lat)/2)**2 + Math.cos(rad(A.lat))*Math.cos(rad(B.lat))*Math.sin(rad(B.lon-A.lon)/2)**2;
+    const d = 12742*Math.asin(Math.sqrt(h))*1.3;
+    setKm(d);
+    $('sub').textContent = 'Примерно: по прямой ×1,3. Можно поправить вручную';
+  }
+}
+
+/* нажатие на карту: сначала «Откуда», потом «Куда» */
+if (map) map.on('click', async e => {
+  const k = !pts.A ? 'A' : !pts.B ? 'B' : 'B';
+  const {lat,lng} = e.latlng;
+  place(k,{lat,lon:lng,label:'Определяю место…'},true);
+  place(k,{lat,lon:lng,label:await reverse(lat,lng)});
+});
+
+/* ---------- поиск мест ---------- */
+function labelOf(pr){
+  const name = pr.name || [pr.street,pr.housenumber].filter(Boolean).join(' ');
+  const area = [pr.city!==pr.name?pr.city:null, pr.county, pr.state].filter(Boolean);
+  const uniq = [...new Set(area)].filter(a=>a!==name);
+  return {name: name || 'Без названия', area: uniq.join(', ') + (pr.countrycode && pr.countrycode!=='MD' ? (uniq.length?', ':'') + (pr.country||'') : '')};
+}
+async function search(q){
+  try {
+    const r = await timed(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=7&lat=47.0&lon=28.8&bbox=${BBOX.join(',')}`);
+    const j = await r.json();
+    return j.features.map(f=>{const l=labelOf(f.properties);return {lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],name:l.name,area:l.area}});
+  } catch(e) {
+    const r = await timed(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=7&countrycodes=md&accept-language=ru&q=${encodeURIComponent(q)}`);
+    const j = await r.json();
+    return j.map(x=>{const p=x.display_name.split(', ');return {lat:+x.lat,lon:+x.lon,name:p[0],area:p.slice(1,4).join(', ')}});
+  }
+}
+async function reverse(lat,lon,quiet){
+  try {
+    const r = await timed(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=ru&lat=${lat}&lon=${lon}`);
+    const j = await r.json(); const a = j.address || {};
+    const n = a.village || a.town || a.city || a.hamlet || a.suburb || a.municipality || j.name;
+    if (n) return n + (a.county ? ', ' + a.county : '');
+  } catch(e) {}
+  return quiet ? null : `Точка ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+}
+
+const sug = $('sug');
+let active = null, timer = null, items = [], seq = 0;
+function showSug(html){ sug.innerHTML = html; sug.classList.add('on'); }
+function hideSug(){ sug.classList.remove('on'); }
+['A','B'].forEach(k=>{
+  const inp = $('in'+k);
+  inp.addEventListener('focus', ()=>{ active = k; if (inp.value && pts[k]) inp.select(); });
+  inp.addEventListener('input', ()=>{
+    active = k; clearTimeout(timer);
+    const q = inp.value.trim();
+    $('pt'+k).classList.toggle('has', !!q);
+    if (q.length < 2) { hideSug(); return; }
+    showSug('<div class="msg">Ищу…</div>');
+    timer = setTimeout(async ()=>{
+      const my = ++seq;
+      try {
+        items = await search(q);
+        if (my !== seq) return;
+        showSug(items.length ? items.map((it,i)=>`<button data-i="${i}"><b>${esc(it.name)}</b><small>${esc(it.area)}</small></button>`).join('') : '<div class="msg">Ничего не найдено. Попробуйте по-румынски или нажмите на карту</div>');
+      } catch(e) { if (my===seq) showSug('<div class="msg">Нет связи с поиском</div>'); }
+    }, 450);
+  });
+  inp.addEventListener('keydown', e=>{
+    if (e.key==='Enter' && items.length && sug.classList.contains('on')) { e.preventDefault(); pick(0); }
+    if (e.key==='Escape') hideSug();
+  });
+});
+function pick(i){
+  const it = items[i]; if (!it || !active) return;
+  hideSug();
+  place(active,{lat:it.lat,lon:it.lon,label:it.name + (it.area ? ', ' + it.area.split(', ')[0] : '')});
+  $('in'+active).blur();
+  if (active==='A' && !pts.B) $('inB').focus();
+}
+sug.addEventListener('mousedown', e=>e.preventDefault());
+sug.addEventListener('click', e=>{ const b = e.target.closest('button'); if (b) pick(+b.dataset.i); });
+document.addEventListener('click', e=>{ if (!$('pts').contains(e.target)) hideSug(); });
+document.querySelectorAll('[data-clear]').forEach(b=>b.addEventListener('click',()=>{
+  const k = b.dataset.clear; place(k,null); $('sub').textContent = 'Расстояние можно ввести и вручную'; setKm(0); $('in'+k).focus();
+}));
+$('swap').addEventListener('click', ()=>{
+  const a = pts.A, b = pts.B; pts.A = null; pts.B = null;
+  place('A', b, true); place('B', a);
+});
+
+/* ---------- цены ANRE ---------- */
+const MONTHS = 'ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie';
+function parseAnre(html){
+  const doc = new DOMParser().parseFromString(html,'text/html');
+  const re = new RegExp('^\\s*(\\d{1,2})\\s+(' + MONTHS + ')\\s+(\\d{4})','i');
+  for (const tr of doc.querySelectorAll('tr')) {
+    const td = [...tr.querySelectorAll('td')].map(t=>t.textContent.trim()).filter(Boolean);
+    if (td.length < 5) continue;
+    const m = td[0].match(re); if (!m) continue;
+    const price = num(td[td.length-1].replace(/\./g,''));
+    if (price > 8 && price < 80) {
+      const mi = MONTHS.split('|').indexOf(m[2].toLowerCase()) + 1;
+      return {price, date: `${m[1].padStart(2,'0')}.${String(mi).padStart(2,'0')}.${m[3]}`};
+    }
+  }
+  return null;
+}
+async function getAnre(url){
+  for (const p of PROXIES) {
+    try {
+      const r = await timed(p(url), 10000);
+      if (!r.ok) continue;
+      const res = parseAnre(await r.text());
+      if (res) return res;
+    } catch(e) {}
+  }
+  return null;
+}
+function showPrices(d, note){
+  $('prP').value = d.prP.toFixed(2); $('prD').value = d.prD.toFixed(2);
+  $('src').innerHTML = `Макс. цены <a href="https://anre.md" target="_blank" rel="noopener">ANRE</a> на ${esc(d.date)}${note ? ' · ' + esc(note) : ''}`;
+  calc();
+}
+async function loadPrices(){
+  $('upd').textContent = 'Загружаю…'; $('upd').disabled = true;
+  const [p,d] = await Promise.all([getAnre(ANRE.P), getAnre(ANRE.D)]);
+  $('upd').disabled = false; $('upd').textContent = 'Обновить цены';
+  if (p && d) {
+    const data = {prP:p.price, prD:d.price, date:p.date};
+    store.set('prices', data); showPrices(data);
+  } else {
+    const c = store.get('prices') || {prP:DEF.prP, prD:DEF.prD, date:DEF.date};
+    showPrices(c, 'сайт не ответил');
+  }
+}
+$('upd').addEventListener('click', loadPrices);
+
+/* ---------- где я: по IP (сразу) и по GPS (кнопка) ---------- */
+async function ipLocate(){
+  const srcs = [
+    ['https://get.geojs.io/v1/ip/geo.json', j=>({lat:+j.latitude, lon:+j.longitude, city:j.city, cc:j.country_code})],
+    ['https://ipwho.is/', j=>({lat:j.latitude, lon:j.longitude, city:j.city, cc:j.country_code})],
+    ['https://ipapi.co/json/', j=>({lat:j.latitude, lon:j.longitude, city:j.city, cc:j.country_code})]
+  ];
+  for (const [u,f] of srcs) {
+    try { const r = await timed(u,6000); const g = f(await r.json()); if (isFinite(g.lat) && g.lat) return g; } catch(e) {}
+  }
+  return null;
+}
+async function autoFrom(){
+  if (pts.A) return;
+  $('inA').placeholder = 'Определяю, где вы…';
+  const g = await ipLocate();
+  $('inA').placeholder = 'Откуда: село, город, адрес';
+  if (!g || pts.A) return;
+  const name = await reverse(g.lat, g.lon, true) || g.city || 'Ваше местоположение';
+  if (!pts.A) place('A', {lat:g.lat, lon:g.lon, label:name + ' (примерно)', approx:true});
+}
+$('loc').addEventListener('click', ()=>{
+  const b = $('loc');
+  if (!navigator.geolocation) { $('hint').textContent = 'Телефон не даёт местоположение'; return; }
+  b.classList.add('busy');
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const {latitude:lat, longitude:lon} = pos.coords;
+    place('A',{lat,lon,label:'Определяю место…'},true);
+    place('A',{lat,lon,label:await reverse(lat,lon)});
+    b.classList.remove('busy');
+  }, ()=>{
+    b.classList.remove('busy');
+    $('hint').style.display=''; $('hint').textContent = 'Доступ к местоположению запрещён — выберите точку вручную';
+  }, {enableHighAccuracy:true, timeout:12000, maximumAge:60000});
+});
+
+/* ---------- старт ---------- */
+const saved = store.get('inputs') || {};
+$('cP').value = saved.cP || DEF.cP;
+$('cD').value = saved.cD || DEF.cD;
+if (saved.rt === false) $('rt').checked = false;
+showPrices(store.get('prices') || {prP:DEF.prP, prD:DEF.prD, date:DEF.date});
+const sp = store.get('pts');
+if (sp && sp.A && !sp.A.approx) place('A', sp.A);
+if (sp && sp.B) place('B', sp.B);
+loadPrices();
+autoFrom();
+}
+</script>
+</body>
+</html>
